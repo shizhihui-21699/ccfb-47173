@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>字帖生成器 · 书法培训班专用</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="app">
+
+  <!-- ========== 左侧控制栏 ========== -->
+  <aside class="controls">
+    <h1><span class="seal">帖</span>字帖生成器</h1>
+    <p class="sub">输入文字 → 选字体与格子 → 生成可打印字帖</p>
+
+    <div class="field">
+      <label for="rawText">练习文字
+        <span class="hint">（标点与空格会自动去除，无需手动清理）</span>
+      </label>
+      <textarea id="rawText" placeholder="例如：永和九年岁在癸丑暮春之初会于会稽山阴之兰亭……"></textarea>
+    </div>
+
+    <div class="field">
+      <label>字形</label>
+      <div class="seg" id="scriptSeg">
+        <label><input type="radio" name="script" value="simp" checked><span>简体</span></label>
+        <label><input type="radio" name="script" value="trad"><span>繁体</span></label>
+      </div>
+    </div>
+
+    <div class="field">
+      <label for="fontSelect">字体（范字与描红）</label>
+      <select id="fontSelect"></select>
+      <div class="hint" id="fontHint" style="margin-top:4px"></div>
+    </div>
+
+    <div class="field">
+      <label>格子样式</label>
+      <select id="gridType">
+        <option value="mi" selected>米字格（十字＋对角虚线）</option>
+        <option value="tian">田字格（十字虚线）</option>
+        <option value="hui">回宫格（外框＋内框＋十字）</option>
+        <option value="blank">空白方格（无辅助线）</option>
+      </select>
+    </div>
+
+    <div class="field">
+      <label>书写方向</label>
+      <div class="seg" id="dirSeg">
+        <label><input type="radio" name="direction" value="horizontal" checked><span>横排（左→右）</span></label>
+        <label><input type="radio" name="direction" value="vertical"><span>竖排（右→左）</span></label>
+      </div>
+    </div>
+
+    <div class="row2">
+      <div class="field">
+        <label for="repeats">每字格数</label>
+        <select id="repeats">
+          <option value="3">3 格（范＋2 描红）</option>
+          <option value="4" selected>4 格（范＋3 描红）</option>
+          <option value="5">5 格（范＋4 描红）</option>
+          <option value="6">6 格（范＋5 描红）</option>
+          <option value="8">8 格（范＋7 描红）</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="cellMm">格子边长 (mm)</label>
+        <input type="number" id="cellMm" value="14" min="8" max="30" step="1">
+      </div>
+    </div>
+
+    <div class="row2">
+      <div class="field">
+        <label for="gapMm">格间距 (mm)</label>
+        <input type="number" id="gapMm" value="1.5" min="0" max="8" step="0.5">
+      </div>
+      <div class="field">
+        <label for="marginMm">页边距 (mm)</label>
+        <input type="number" id="marginMm" value="12" min="5" max="30" step="1">
+      </div>
+    </div>
+
+    <div class="row2">
+      <div class="field">
+        <label for="paper">纸张</label>
+        <select id="paper">
+          <option value="A4" selected>A4</option>
+          <option value="A5">A5</option>
+          <option value="B5">B5</option>
+          <option value="Letter">Letter</option>
+          <option value="Legal">Legal</option>
+          <option value="A3">A3</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="orientation">方向</label>
+        <select id="orientation">
+          <option value="portrait" selected>竖版</option>
+          <option value="landscape">横版</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="field">
+      <label class="check">
+        <input type="checkbox" id="showHead" checked>
+        页头信息栏（姓名 / 日期 / 页码）
+      </label>
+    </div>
+
+    <div class="stat" id="stat">尚未生成</div>
+
+    <button class="btn btn-primary" id="generateBtn">生成字帖</button>
+    <div class="btn-row">
+      <button class="btn btn-ghost" id="printBtn">打印 / 另存 PDF</button>
+      <button class="btn btn-ghost" id="resetBtn">恢复示例</button>
+    </div>
+  </aside>
+
+  <!-- ========== 右侧预览 ========== -->
+  <main class="stage">
+    <div class="stage-toolbar no-print">
+      <strong>打印预览</strong>
+      <span class="page-info" id="pageInfo"></span>
+      <span class="spacer"></span>
+      <span class="page-info">提示：打印对话框中关闭「页眉页脚」、边距选「无」、缩放选 100%</span>
+    </div>
+    <div id="stage"></div>
+  </main>
+</div>
+
+<!-- ========== 繁体一对多选择弹窗 ========== -->
+<div class="modal-mask" id="tcMask">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="tcTitle">
+    <div class="modal-head">
+      <h2 id="tcTitle">选择繁体字形</h2>
+      <p>以下简体字对应多个繁体（或异体）字形，请按字义选择。可对每项单独选择，也可在底部一键采用推荐项。</p>
+    </div>
+    <div class="modal-body" id="tcBody"></div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" id="tcUseRecommended">全部采用推荐（第一项）</button>
+      <button class="btn btn-primary" id="tcConfirm">确认并生成</button>
+    </div>
+  </div>
+</div>
+
+<script type="module" src="src/app.js"></script>
+</body>
+</html>
